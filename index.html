@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Postmark — Shareable Digital Postcards</title>
+  <meta name="description" content="A small, private digital postcard studio for every season, celebration, and everyday note. Zero accounts, zero backend — everything lives in the link." />
+  <meta property="og:title" content="Postmark — A postcard for you" />
+  <meta property="og:description" content="Open your sealed digital postcard, flip it to read the note, and save it as a keepsake." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232d261e'/%3E%3Crect x='5' y='8.5' width='22' height='15' rx='2.5' fill='none' stroke='%23e6c57a' stroke-width='2'/%3E%3Cpath d='M6 10l10 7 10-7' fill='none' stroke='%23e6c57a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-viewport ambient backdrop (snow / sparkles / floating motes) -->
+  <canvas id="ambientCanvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="topbar no-print">
+      <a href="./" id="brandLink" class="brand" aria-label="Postmark home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="2.5"></rect>
+            <path d="M2.5 7l9.5 6.2L21.5 7"></path>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Postmark</span>
+          <span class="brand-tagline">Postcards for every season &amp; note</span>
+        </span>
+      </a>
+
+      <div class="topbar-actions">
+        <div id="modeTabs" class="segmented" role="tablist" aria-label="View mode">
+          <button id="modeComposeBtn" type="button" role="tab" aria-selected="true" class="seg-btn is-active">Compose</button>
+          <button id="modeRevealBtn" type="button" role="tab" aria-selected="false" class="seg-btn">Preview Envelope</button>
+        </div>
+
+        <button id="soundToggleBtn" type="button" class="icon-pill" title="Toggle gentle instrumental music" aria-pressed="false">
+          <span aria-hidden="true">♪</span>
+          <span id="soundLabel" class="hide-xs">Music Off</span>
+        </button>
+
+        <button id="surfaceToggleBtn" type="button" class="icon-pill" title="Switch light / dark studio" aria-label="Switch light or dark appearance">
+          <span id="surfaceIcon" aria-hidden="true">☾</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ERROR BANNER (shown only if a shared #card= hash is corrupted) -->
+    <div id="hashErrorBanner" class="notice-banner hidden no-print" role="alert">
+      <span>This postcard link looks incomplete or damaged. You can still write a new postcard below.</span>
+      <button id="dismissErrorBtn" type="button" class="btn-ghost-sm">Dismiss</button>
+    </div>
+
+    <!-- COMPOSE VIEW -->
+    <main id="composeView" class="compose-view no-print">
+      <!-- Occasion Presets -->
+      <section class="occasion-row" aria-label="Occasion presets">
+        <span class="row-label">Occasion</span>
+        <div id="occasionStrip" class="chip-strip"></div>
+      </section>
+
+      <div class="studio-grid">
+        <!-- Left: Live Preview & Share Bar -->
+        <section class="preview-column" aria-label="Postcard preview">
+          <div class="stage-panel">
+            <div class="stage-bar">
+              <span id="sideIndicator" class="stage-hint">Front of postcard</span>
+              <button id="flipBtn" type="button" class="btn-outline-sm">Flip Card ↻</button>
+            </div>
+
+            <div class="card-scene">
+              <div id="postcard3D" class="card-3d" role="button" tabindex="0" aria-label="Flip postcard between front artwork and back note">
+                <div id="cardFront" class="card-face paper-grain"></div>
+                <div id="cardBack" class="card-face card-face-back paper-grain"></div>
+              </div>
+            </div>
+
+            <div class="stage-footer">
+              <span class="stage-hint">Click the card to flip front &amp; back</span>
+              <button id="openRevealShortcut" type="button" class="text-link">Preview recipient view →</button>
+            </div>
+          </div>
+
+          <!-- Share & Download Card -->
+          <div class="share-panel">
+            <div class="share-header">
+              <div class="share-title-wrap">
+                <span class="share-title">Share Link</span>
+                <span id="hashSizeBadge" class="size-badge">0 chars</span>
+              </div>
+              <div class="share-buttons">
+                <!-- Download dropdown -->
+                <div class="dropdown" id="composeDownloadWrap">
+                  <button type="button" class="btn-outline-sm dropdown-trigger" data-dropdown-toggle="composeDownloadMenu" aria-expanded="false" aria-haspopup="menu">
+                    Download ▾
+                  </button>
+                  <div id="composeDownloadMenu" class="dropdown-menu" role="menu">
+                    <button type="button" role="menuitem" class="dropdown-item" data-export="both">
+                      <strong>Both sides (1 PNG)</strong>
+                      <span>Front &amp; back keepsake sheet</span>
+                    </button>
+                    <button type="button" role="menuitem" class="dropdown-item" data-export="front">
+                      <strong>Front only (PNG)</strong>
+                      <span>Illustrated postcard artwork</span>
+                    </button>
+                    <button type="button" role="menuitem" class="dropdown-item" data-export="back">
+                      <strong>Back only (PNG)</strong>
+                      <span>Message, stamp &amp; postmark</span>
+                    </button>
+                    <div class="dropdown-divider"></div>
+                    <button type="button" role="menuitem" class="dropdown-item" data-export="print">
+                      <strong>Print / Save as PDF</strong>
+                      <span>Clean two-sided printable sheet</span>
+                    </button>
+                  </div>
+                </div>
+                <button id="copyLinkBtn" type="button" class="btn-primary-sm">Copy link</button>
+              </div>
+            </div>
+
+            <input id="shareUrlInput" type="text" readonly class="url-field" aria-label="Shareable postcard URL" />
+            <p class="panel-note">Everything is tucked privately inside the link after <code class="mono">#card=</code>. Whoever opens it sees the sealed envelope first—not this editor.</p>
+          </div>
+        </section>
+
+        <!-- Right: Controls -->
+        <aside class="controls-panel" aria-label="Customize postcard">
+          <div class="control-section">
+            <div class="control-head">
+              <span class="section-label">Card Theme</span>
+              <span id="activeThemeName" class="section-meta"></span>
+            </div>
+            <div id="themeGrid" class="theme-grid"></div>
+          </div>
+
+          <div class="control-row-2 control-divider">
+            <div class="control-section">
+              <span class="section-label">Postage Stamp</span>
+              <div id="stampPicker" class="stamp-picker"></div>
+            </div>
+            <div class="control-section">
+              <label for="ambientSelect" class="section-label">Backdrop Effect</label>
+              <select id="ambientSelect" class="input-field">
+                <option value="motes">Soft Floating Motes</option>
+                <option value="sparkles">Warm Gold Sparkles</option>
+                <option value="snow">Gentle Winter Snow</option>
+                <option value="none">Still &amp; Minimal</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="control-row-2 control-divider">
+            <label class="field-group">
+              <span class="field-label">Front Headline</span>
+              <input id="headlineInput" type="text" maxlength="40" class="input-field" placeholder="Warm Wishes" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">Postmark / Date</span>
+              <input id="postmarkInput" type="text" maxlength="20" class="input-field" placeholder="DEC 2026" />
+            </label>
+          </div>
+
+          <label class="field-group">
+            <span class="field-label">Subtitle (optional)</span>
+            <input id="subtitleInput" type="text" maxlength="64" class="input-field" placeholder="A short line under the headline" />
+          </label>
+
+          <div class="control-row-2">
+            <label class="field-group">
+              <span class="field-label">To</span>
+              <input id="toInput" type="text" maxlength="32" class="input-field" placeholder="Maya" />
+            </label>
+            <label class="field-group">
+              <span class="field-label">From</span>
+              <input id="fromInput" type="text" maxlength="32" class="input-field" placeholder="Aria" />
+            </label>
+          </div>
+
+          <label class="field-group">
+            <span class="field-label-row">
+              <span class="field-label">Message (on the back)</span>
+              <span id="charCount" class="char-count">0 / 280</span>
+            </span>
+            <textarea id="messageInput" rows="4" maxlength="280" class="input-field textarea-field" placeholder="Write something warm and thoughtful…"></textarea>
+          </label>
+
+          <div class="controls-actions">
+            <button id="previewSealBtn" type="button" class="btn-primary flex-1">Preview Sealed Envelope</button>
+            <button id="resetBtn" type="button" class="btn-outline">Reset</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- REVEAL VIEW (Recipient Experience) -->
+    <section id="revealView" class="reveal-view hidden no-print" aria-label="Received postcard">
+      <div class="reveal-heading">
+        <p id="revealEyebrow" class="reveal-eyebrow">A postcard arrived for you</p>
+        <h1 id="revealRecipient" class="reveal-title">For You</h1>
+      </div>
+
+      <!-- Envelope Stage -->
+      <div id="envelopeContainer" class="envelope-stage">
+        <div id="envelopeShell" class="envelope-shell">
+          <div id="envBack" class="envelope-back"></div>
+          <div id="envCardPeek" class="envelope-card-peek paper-grain">
+            <div id="envPeekCaption" class="env-peek-caption">POSTMARK</div>
+            <div id="envPeekHeadline" class="env-peek-headline">Warm Wishes</div>
+          </div>
+          <div id="envPocket" class="envelope-pocket"></div>
+          <div class="envelope-pocket-side envelope-pocket-left"></div>
+          <div class="envelope-pocket-side envelope-pocket-right"></div>
+          <div id="envFlap" class="envelope-flap"></div>
+          <button id="waxSealBtn" type="button" class="wax-seal-btn" aria-label="Break wax seal and open envelope">
+            <span id="waxInitial" class="wax-initial">P</span>
+          </button>
+        </div>
+        <p id="sealHint" class="seal-hint">Tap the wax seal to open</p>
+      </div>
+
+      <!-- Opened Card Stage -->
+      <div id="openedCardContainer" class="opened-stage hidden">
+        <div class="card-scene">
+          <div id="revealPostcard3D" class="card-3d" role="button" tabindex="0" aria-label="Flip postcard between front artwork and back note">
+            <div id="revealCardFront" class="card-face paper-grain"></div>
+            <div id="revealCardBack" class="card-face card-face-back paper-grain"></div>
+          </div>
+        </div>
+
+        <div class="reveal-actions">
+          <button id="revealFlipBtn" type="button" class="btn-outline">Flip to read note ↻</button>
+
+          <div class="dropdown" id="revealDownloadWrap">
+            <button type="button" class="btn-outline dropdown-trigger" data-dropdown-toggle="revealDownloadMenu" aria-expanded="false" aria-haspopup="menu">
+              Download ▾
+            </button>
+            <div id="revealDownloadMenu" class="dropdown-menu dropdown-menu-up" role="menu">
+              <button type="button" role="menuitem" class="dropdown-item" data-export="both">
+                <strong>Both sides (1 PNG)</strong>
+                <span>Front &amp; back keepsake sheet</span>
+              </button>
+              <button type="button" role="menuitem" class="dropdown-item" data-export="front">
+                <strong>Front only (PNG)</strong>
+                <span>Illustrated postcard artwork</span>
+              </button>
+              <button type="button" role="menuitem" class="dropdown-item" data-export="back">
+                <strong>Back only (PNG)</strong>
+                <span>Message, stamp &amp; postmark</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" role="menuitem" class="dropdown-item" data-export="print">
+                <strong>Print / Save as PDF</strong>
+                <span>Clean two-sided printable sheet</span>
+              </button>
+            </div>
+          </div>
+
+          <button id="replayEnvelopeBtn" type="button" class="btn-ghost">Replay envelope</button>
+          <button id="sendOneBackBtn" type="button" class="btn-primary">Send one back</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer no-print">
+      <span>Private by design — no accounts, no database, everything lives in the URL.</span>
+      <span id="footerModeNote">Open source · Ready for GitHub Pages</span>
+    </footer>
+  </div>
+
+  <!-- Dedicated Print Layout (visible only when printing / saving as PDF) -->
+  <section id="printSheet" class="print-sheet" aria-hidden="true">
+    <div id="printFront" class="print-card"></div>
+    <div id="printBack" class="print-card"></div>
+    <p class="print-caption">Made with Postmark</p>
+  </section>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
